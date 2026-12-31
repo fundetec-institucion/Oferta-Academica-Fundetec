@@ -1,0 +1,2 @@
+Origen del paquete: 2026-12-30T12:28:25Z
+Commit de código: 10977b5e7ad54ecb6b203bf587ce9b38d7772f12

@@ -1,0 +1,30 @@
+# Copias de seguridad locales
+respaldo-*/
+
+# Datos: base local con matrículas, contactos y claves cifradas
+*.db
+*.db-*
+*.sqlite*
+*.sql
+*.xlsx
+*.csv
+/data/
+
+# Claves y configuración privada
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+.claude/
+
+# Python y sistema
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store

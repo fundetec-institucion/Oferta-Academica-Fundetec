@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fundetec - Oferta académica</title>
+<script>
+// GitHub Pages muestra este archivo en las rutas que no existen: se abre la misma ruta en la página principal.
+(function () {
+  var base = /\.github\.io$/i.test(location.hostname) ? "/" + location.pathname.split("/")[1] + "/" : "/";
+  var ruta = "/" + location.pathname.slice(base.length);
+  location.replace(base + (ruta === "/" ? "" : "?ruta=" + ruta));
+})();
+</script>
+</head>
+<body><p>Abriendo la oferta académica de Fundetec…</p></body>
+</html>
