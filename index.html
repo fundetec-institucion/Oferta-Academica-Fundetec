@@ -364,14 +364,14 @@ input,select,textarea{max-width:100%;min-width:0}
 
 <!-- Aviso de documentos -->
 <div id="modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-5">
-  <div class="bg-white rounded-2xl p-6 max-w-sm w-full text-center">
+  <div class="bg-white rounded-2xl p-6 max-w-sm w-full text-center" style="max-height:90vh;overflow:auto">
     <div class="text-4xl mb-2">📎</div>
     <h3 class="font-bold text-lg text-blue-900 mb-2">Adjunta tus documentos</h3>
     <p class="text-xs text-gray-600 text-left mb-3">Aquí puedes cargar tus fotos y documentos. Toca el botón y el sistema de tu dispositivo te mostrará las opciones disponibles, como tomar una foto, abrir la fototeca o seleccionar archivos.</p>
     <div class="space-y-2 text-left mb-3">
       <label for="doc-all" class="block w-full rounded-xl border px-3 py-3 text-center text-xs font-extrabold text-blue-900 cursor-pointer" style="background:rgba(255,255,255,.34);border-color:rgba(96,165,250,.48)">📎 Adjuntar documentos</label>
-      <input id="doc-all" type="file" accept="image/*,video/*,.pdf,.doc,.docx" multiple onchange="showSelectedFile(this,'doc-all-name')" class="hidden">
-      <p id="doc-all-name" class="text-[10px] text-gray-500"></p>
+      <input id="doc-all" type="file" accept="image/*,video/*,.pdf,.doc,.docx" multiple onchange="addAttachedFiles(this)" class="hidden">
+      <div id="doc-all-name" aria-live="polite"></div>
     </div>
     <ul id="m-list" class="text-[11px] text-gray-700 text-left space-y-1 mb-3"></ul>
     <p class="text-xs font-extrabold text-gray-900 mb-4">Después de abrir WhatsApp, adjunta manualmente los archivos seleccionados en la conversación.</p>
@@ -2277,25 +2277,49 @@ function modOf(p){
   return MODS[p.cat] || "POR DEFINIR";
 }
 const PRUEBA_URL = "https://forms.gle/yo2Co8pnRzTsyUTt9";
-function showSelectedFile(input, outputId){
-  const output = $(outputId), files = Array.from(input.files || []);
-  if (!output) return;
-  output.innerHTML = "";
-  if (!files.length){ output.textContent = "Ningún archivo seleccionado."; return; }
-  const caption = document.createElement("span"); caption.textContent = `${files.length} archivo(s) seleccionado(s)`; caption.className = "block text-[10px] text-gray-500 mb-1"; output.appendChild(caption);
-  files.forEach(file => {
-    if (file.type.startsWith("image/")){
-      const img = document.createElement("img"); img.src = URL.createObjectURL(file); img.alt = file.name; img.title = file.name; img.className = "inline-block w-12 h-12 object-cover rounded-md border border-gray-300 mr-1 mb-1"; output.appendChild(img);
-    } else {
-      const name = document.createElement("span"); name.textContent = `📎 ${file.name}`; name.className = "inline-block text-[10px] text-gray-600 mr-2 mb-1"; output.appendChild(name);
-    }
+// Archivos elegidos para WhatsApp. Se guardan aparte del selector para poder quitar uno o agregar más sin perder los demás.
+let attachedFiles = [];
+function addAttachedFiles(input){
+  const same = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+  Array.from(input.files || []).forEach(file => {
+    if (attachedFiles.some(x => same(x.file, file))) return;
+    attachedFiles.push({file, url: file.type.startsWith("image/") ? URL.createObjectURL(file) : ""});
+  });
+  input.value = "";
+  renderAttachedFiles();
+}
+function removeAttachedFile(index){
+  const [gone] = attachedFiles.splice(index, 1);
+  if (gone?.url) URL.revokeObjectURL(gone.url);
+  renderAttachedFiles();
+}
+function clearAttachedFiles(){
+  attachedFiles.forEach(x => { if (x.url) URL.revokeObjectURL(x.url); });
+  attachedFiles = []; renderAttachedFiles();
+}
+function renderAttachedFiles(){
+  const box = $("doc-all-name"); if (!box) return;
+  box.replaceChildren();
+  if (!attachedFiles.length) return;
+  const caption = document.createElement("p"), n = attachedFiles.length;
+  caption.className = "text-xs text-gray-600"; caption.textContent = `${n} archivo${n === 1 ? "" : "s"} para enviar. Toca la ✕ para quitar uno.`;
+  box.appendChild(caption);
+  attachedFiles.forEach(({file, url}, index) => {
+    const row = document.createElement("div"), name = document.createElement("span"), remove = document.createElement("button");
+    row.className = "mt-2 flex items-center gap-2 rounded-xl border border-gray-200 bg-white p-2";
+    row.style.padding = "6px";
+    const thumb = document.createElement(url ? "img" : "span");
+    if (url) { thumb.src = url; thumb.alt = ""; thumb.className = "shrink-0 rounded-md object-cover"; }
+    else { thumb.textContent = file.type.startsWith("video/") ? "🎬" : "📄"; thumb.className = "shrink-0 flex items-center justify-center text-2xl"; }
+    thumb.style.width = thumb.style.height = "44px";
+    name.textContent = file.name; name.className = "min-w-0 flex-1 text-xs text-gray-700"; name.style.overflowWrap = "anywhere";
+    remove.type = "button"; remove.textContent = "✕"; remove.title = "Quitar este archivo"; remove.setAttribute("aria-label", `Quitar ${file.name}`);
+    remove.className = "shrink-0 rounded-full border border-red-200 bg-red-50 text-base font-extrabold text-red-700"; remove.style.width = remove.style.height = "40px";
+    remove.onclick = () => removeAttachedFile(index);
+    row.append(thumb, name, remove); box.appendChild(row);
   });
 }
-function selectedFiles(){
-  return [["Documentos y multimedia", "doc-all"]]
-    .flatMap(([label, id]) => Array.from($(id)?.files || []).map(file => `${label}: ${file.name}`));
-}
-function selectedFileObjects(){ return Array.from($("doc-all")?.files || []); }
+function selectedFileObjects(){ return attachedFiles.map(x => x.file); }
 function hybridValue(id){ return ($(id)?.value || "").trim(); }
 function setGoogleFormStatus(message, tone = "neutral"){
   const el = $("google-form-status"); if (!el) return;
@@ -2444,7 +2468,7 @@ function confirmWhatsAppSent(){ onWA(); }
 function openAttachmentModal(){ $("modal").classList.remove("hidden"); }
 function clearEnrollmentAfterConfirmed(){
   const form = document.querySelector("#form form"); if (form) form.reset();
-  if ($("doc-all")){ $("doc-all").value = ""; showSelectedFile($("doc-all"), "doc-all-name"); }
+  clearAttachedFiles();
   if ($("wa-sent-button")) $("wa-sent-button").classList.add("hidden");
   if ($("copy-status")) $("copy-status").textContent = "";
   waMsg = ""; if (!$("form").classList.contains("sent")) pendingEnrollment = null;
