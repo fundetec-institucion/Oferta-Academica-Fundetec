@@ -127,6 +127,8 @@ input,select,textarea{max-width:100%;min-width:0}
   .analytics-tile{padding:.45rem}.analytics-tile strong{font-size:.62rem}.analytics-tile span{font-size:.9rem}.analytics-tile small{font-size:.52rem}
 }
 @media (min-width:421px) and (max-width:767px){#l-body{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:420px){span.tile-name{font-size:.68rem}.program-head>div:first-child{position:relative}.program-head>div:first-child>button{position:absolute;top:0;right:0}.program-head>div:first-child p{padding-right:5.6rem}}
+@media (max-width:345px){span.tile-name{font-size:.56rem}div.program-head h2{font-size:1.05rem}}
 .convenios-grid{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0}
 .convenio-box{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;min-width:0;text-align:left;border:3px solid #fff;border-radius:1.25rem;background:linear-gradient(145deg,#ffffff 0%,#f0fdf4 68%,#eff6ff 100%);box-shadow:0 7px 0 #94a3b8,0 12px 16px rgba(15,23,42,.2);overflow:hidden;transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s}
 .convenio-box:active{transform:translateY(5px);box-shadow:0 2px 0 #94a3b8,0 4px 8px rgba(15,23,42,.16)}
@@ -1207,8 +1209,8 @@ function home(){
 
 const ICONS = [[/vigilancia|seguridad.*privada/i,"👮‍♀️"],[/jur[ií]dic|legal/i,"⚖️"],[/talento/i,"🧑‍💼"],[/documental/i,"📁"],[/administraci[oó]n en salud/i,"🏥"],[/administrativo/i,"🗂️"],[/contable/i,"🧮"],[/lenguas|idiomas/i,"🌎"],[/mercadeo/i,"📣"],[/artes/i,"🎨"],[/social/i,"🤝"],[/judicial|criminal/i,"🔍"],[/farmac/i,"💊"],[/primera infancia/i,"🧸"],[/pedagog/i,"📚"],[/seguridad y salud/i,"🦺"],[/software/i,"💻"],[/inteligencia|datos/i,"🤖"],[/saneamiento/i,"🌿"],[/enfermer/i,"🩺"]];
 const iconFor = p => (ICONS.find(([r]) => r.test(p.titulo)) || [0, "🎓"])[1];
-const shortName = p => p.titulo.replace(/^(T[ée]cnico Laboral|Diplomado) (en )?/i, "");
-const tecCard = p => `<button onclick="openProg('${p.id}','list')" aria-label="${esc(p.titulo)}" title="${esc(p.titulo)}" class="tile3d sm flex flex-col items-center justify-center text-center px-1.5 py-3 gap-1.5" style="min-height:8rem"><span class="text-4xl leading-none">${p.icono || iconFor(p)}</span><span class="text-xs font-bold text-blue-900 leading-tight" style="display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere">${esc(shortName(p))}</span></button>`;
+const shortName = p => p.titulo.replace(/^(T[ée]cnico Laboral|Diplomado) (por Competencias )?(en )?/i, "");
+const tecCard = p => `<button onclick="openProg('${p.id}','list')" aria-label="${esc(p.titulo)}" title="${esc(p.titulo)}" class="tile3d sm flex flex-col items-center justify-center text-center px-1.5 py-3 gap-1.5" style="min-height:8rem"><span class="text-4xl leading-none">${p.icono || iconFor(p)}</span><span class="tile-name text-xs font-bold text-blue-900 leading-tight" style="display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word">${esc(shortName(p))}</span></button>`;
 function filterTecPrograms(value){
   const q = String(value || "").trim().toLocaleLowerCase();
   const ps = S.programas.filter(p => p.cat === "tec" && (!q || `${p.titulo} ${p.modalidad || ""} ${p.resumen || ""}`.toLocaleLowerCase().includes(q)));
@@ -1259,7 +1261,7 @@ function openCat(id, refresh = false){
   $("l-body").innerHTML = ps.length ? ps.map(p => `
     <button onclick="openProg('${p.id}','list')" aria-label="${esc(p.titulo)}" title="${esc(p.titulo)}" class="tile3d sm flex flex-col items-center justify-center text-center px-1.5 py-3 gap-1.5" style="min-height:8rem">
       <span class="text-4xl leading-none">${p.icono || iconFor(p)}</span>
-      <span class="text-xs font-bold text-blue-900 leading-tight" style="display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere">${esc(shortName(p))}</span>
+      <span class="tile-name text-xs font-bold text-blue-900 leading-tight" style="display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word">${esc(shortName(p))}</span>
     </button>`).join("") : `<div class="col-span-3 md:col-span-5 bg-white rounded-xl p-6 text-center text-sm text-gray-500">Estamos preparando esta oferta. Muy pronto tendrás aquí toda la información. 🙌</div>`;
   show("list");
 }
@@ -1962,7 +1964,7 @@ function renderNativeEnrollmentForm(p){
   const defaultModality = p && p.cat !== "tec" ? GOOGLE_FORM_MODALITIES[p.cat] || "" : "";
   const availableModalities = p?.cat === "tec" ? GOOGLE_FORM_TECH_MODALITY_OPTIONS : GOOGLE_FORM_MODALITY_OPTIONS;
   const modalityOptions = `<option value="">Seleccione la modalidad</option>${availableModalities.map(x => `<option value="${esc(x)}" ${defaultModality === x ? "selected" : ""}>${esc(x)}</option>`).join("")}`;
-  const docOptions = `<option value="">Seleccione el tipo de documento</option>${GOOGLE_FORM_DOC_TYPES.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("")}`;
+  const docOptions = `<option value="">Seleccione el tipo</option>${GOOGLE_FORM_DOC_TYPES.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("")}`;
   const cityOptions = `<option value="">Seleccione la ciudad de grado</option>${S.ciudades.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("")}`;
   const paymentOptions = `<option value="">Seleccione la fecha de pago</option>${GOOGLE_FORM_PAYMENT_OPTIONS.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("")}`;
   const advisorOptions = advisorOptionsHtml();
