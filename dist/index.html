@@ -129,6 +129,7 @@ input,select,textarea{max-width:100%;min-width:0}
 @media (min-width:421px) and (max-width:767px){#l-body{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:420px){span.tile-name{font-size:.68rem}.program-head>div:first-child{position:relative}.program-head>div:first-child>button{position:absolute;top:0;right:0}.program-head>div:first-child p{padding-right:5.6rem}}
 @media (max-width:345px){span.tile-name{font-size:.56rem}div.program-head h2{font-size:1.05rem}}
+#form:not(.sent) #enrollment-done,#form.sent>div>:not(#enrollment-done):not(button):not(h2){display:none}
 .convenios-grid{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0}
 .convenio-box{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;min-width:0;text-align:left;border:3px solid #fff;border-radius:1.25rem;background:linear-gradient(145deg,#ffffff 0%,#f0fdf4 68%,#eff6ff 100%);box-shadow:0 7px 0 #94a3b8,0 12px 16px rgba(15,23,42,.2);overflow:hidden;transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s}
 .convenio-box:active{transform:translateY(5px);box-shadow:0 2px 0 #94a3b8,0 4px 8px rgba(15,23,42,.16)}
@@ -228,6 +229,17 @@ input,select,textarea{max-width:100%;min-width:0}
     <button type="button" onclick="shareForm()" aria-label="Compartir formulario" title="Compartir formulario" class="ml-auto inline-flex flex-row flex-nowrap items-center gap-1.5 text-green-100 text-[11px] font-extrabold leading-none px-0.5 py-1 hover:text-white" style="display:inline-flex;flex-direction:row;align-items:center;white-space:nowrap"><svg class="shrink-0" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>Compartir</span></button>
   </div>
   <div class="p-4 md:max-w-xl md:mx-auto">
+    <div id="enrollment-done" class="rounded-2xl border border-green-200 bg-white p-5 text-center shadow-sm" role="status">
+      <div class="text-5xl mb-3" aria-hidden="true">✅</div>
+      <h3 id="done-title" class="text-xl font-extrabold leading-tight text-green-700">¡Listo! Tus datos fueron enviados</h3>
+      <p id="done-program" class="mt-2 text-sm font-semibold text-blue-900"></p>
+      <div class="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
+        <p class="text-sm font-extrabold text-blue-900">Solo falta un paso</p>
+        <p class="mt-1 text-sm leading-relaxed text-gray-700">Envía tus documentos por WhatsApp para que tu asesor continúe con la matrícula.</p>
+        <button type="button" onclick="confirmGoogleFormSubmitted()" class="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">💬 Enviar documentos por WhatsApp</button>
+      </div>
+      <p class="mt-3 text-xs text-gray-500">No necesitas llenar el formulario otra vez.</p>
+    </div>
     <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 mb-3 text-xs text-amber-900"><span>📌 Antes de comenzar:</span> ten a la mano tu documento de identidad, los soportes de matrícula y, si ya presentaste la prueba, la captura de la puntuación final. Podrás adjuntarlos después de diligenciar el formulario.</div>
     <div id="knowledge-test-box" class="rounded-xl border border-purple-200 bg-purple-50 p-3 mb-3 text-sm hidden">
       <p class="font-semibold" style="color:#581c87">📝 Prueba de conocimiento</p>
@@ -246,11 +258,10 @@ input,select,textarea{max-width:100%;min-width:0}
       </div>
       <form id="local-enrollment-form" autocomplete="on" class="mt-4 space-y-3 min-w-0" onsubmit="submitHybridForm(event)"></form>
       <p id="google-form-status" class="mt-3 min-h-5 max-w-full break-words whitespace-normal text-xs leading-relaxed text-slate-500" role="status" aria-live="polite"></p>
-      <div id="official-result" class="hidden mt-3 rounded-xl border border-green-200 bg-green-50 p-3" style="scroll-margin-top:1rem">
-        <p class="text-sm font-semibold text-slate-800">Respuesta de Google</p>
-        <p class="text-[11px] leading-relaxed text-gray-600 mt-1 mb-2">Si Google te pide corregir algo, complétalo en este recuadro y envíalo ahí mismo.</p>
-        <div id="official-result-frame"></div>
-        <p class="text-[11px] leading-relaxed text-gray-600 mt-2">¿El recuadro está en blanco o muestra un error? <a id="official-result-link" href="#" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 underline">Abre el formulario oficial con tus datos ya escritos</a>.</p>
+      <div id="send-failed" class="hidden mt-3 rounded-xl border border-red-200 bg-red-50 p-3" role="alert">
+        <p class="text-sm font-semibold text-red-800">No pudimos confirmar el envío</p>
+        <p class="text-xs leading-relaxed text-gray-700 mt-1">Revisa tu conexión a internet y toca <b>Enviar información</b> otra vez. Tus datos siguen escritos.</p>
+        <a id="send-failed-link" href="#" class="mt-3 block rounded-xl bg-green-600 px-4 py-3 text-center text-sm font-semibold text-white">💬 Enviar mis datos por WhatsApp</a>
       </div>
       <div id="google-form-actions" class="hidden mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3">
         <p id="google-form-actions-text" class="text-[11px] leading-relaxed break-words text-blue-900">La información fue enviada al formulario institucional. ¿Quieres adjuntar documentos antes de abrir WhatsApp? Puedes continuar sin archivos y agregarlos después.</p>
@@ -1989,15 +2000,14 @@ function renderNativeEnrollmentForm(p){
     ${PAYMENT_FORM_INFO}
     <label class="flex min-w-0 items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600"><input id="remember-enrollment" type="checkbox" class="mt-0.5 shrink-0 accent-green-600"><span>Recordar mis datos básicos en este dispositivo para facilitar una próxima inscripción. No se guardan documentos ni fecha de nacimiento.</span></label>
     <button type="submit" class="w-full rounded-xl bg-green-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-green-700">Enviar información</button>`;
-  $("official-result").classList.add("hidden"); $("official-result-frame").replaceChildren();
+  $("form").classList.remove("sent"); $("send-failed").classList.add("hidden");
   setGoogleFormStatus("");
-  if (STATIC_SITE) $("google-form-actions-text").textContent = "¿Google ya confirmó que registró tu respuesta? Continúa por WhatsApp con tu asesor y adjunta tus documentos.";
   updateEnrollmentContext();
   restoreEnrollmentDraft(p);
 }
 // Sin servidor, el navegador envía las respuestas directamente al formulario oficial de Google.
-// La página no puede leer lo que Google contesta: por eso su respuesta se muestra en un recuadro y es ella la que confirma la matrícula.
-let officialSendTimer = 0;
+// El navegador solo permite saber si Google respondió, no qué respondió: por eso todo se valida antes de enviar.
+let lastSentEnrollment = "";
 function officialFormFields(values){
   const fields = [[`entry.${GOOGLE_FORM_PROGRAM_ENTRY}`, values.program.toLocaleUpperCase("es-CO")], [`entry.${GOOGLE_FORM_MODALITY_ENTRY}`, values.modality]];
   Object.entries(GOOGLE_FORM_ENTRIES).forEach(([key, entry]) => { if (key !== "birthDate") fields.push([`entry.${entry}`, values[key]]); });
@@ -2007,32 +2017,46 @@ function officialFormFields(values){
   fields.push(["fvv", "1"], ["pageHistory", "0"], ["submissionTimestamp", "-1"]);
   return fields;
 }
-function sendToOfficialForm(values, p, button){
-  const box = $("official-result"), frame = document.createElement("iframe");
-  frame.name = `respuesta-google-${Date.now()}`; frame.title = "Respuesta del formulario oficial de Google";
-  frame.className = "block w-full rounded-xl border border-gray-200 bg-white"; frame.style.height = "380px";
-  $("official-result-frame").replaceChildren(frame);
-  $("official-result-link").href = googleFormUrl(p, false, {...values, program: formProgramLabel(p)});
-  const post = document.createElement("form");
-  post.method = "POST"; post.target = frame.name; post.style.display = "none";
-  post.action = `${GOOGLE_FORM_BASE.replace(/\/viewform.*$/, "/formResponse")}?embedded=true&hl=es`;
-  officialFormFields(values).forEach(([name, value]) => { const i = document.createElement("input"); i.type = "hidden"; i.name = name; i.value = value; post.appendChild(i); });
-  document.body.appendChild(post);
-  clearTimeout(officialSendTimer);
-  officialSendTimer = setTimeout(() => {
+function enrollmentProblem(v){
+  const year = Number(v.birthDate.slice(0, 4)), checks = [
+    ["f-document", v.document.length >= 5 && v.document.length <= 15, "Revisa el número de documento: debe tener entre 5 y 15 números."],
+    ["f-birth-date", /^\d{4}-\d{2}-\d{2}$/.test(v.birthDate) && year >= 1920 && new Date(v.birthDate) < new Date(), "Revisa la fecha de nacimiento."],
+    ["f-name", v.name.split(/\s+/).length >= 2, "Escribe el nombre y el apellido del estudiante."],
+    ["f-phone", v.phone.length >= 7 && v.phone.length <= 15, "Revisa el número de celular."],
+    ["f-residence", v.residence.length >= 2, "Escribe la ciudad de residencia."],
+    ["f-second-phone", v.secondPhone.length >= 7 && v.secondPhone.length <= 15, "Revisa el segundo número de contacto."],
+    ["f-email", /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email), "Revisa el correo electrónico."]
+  ];
+  return checks.find(([, ok]) => !ok) || null;
+}
+function showEnrollmentDone(values, p){
+  const first = values.name.split(/\s+/)[0];
+  $("done-title").textContent = `¡Listo, ${first.charAt(0) + first.slice(1).toLowerCase()}! Tus datos fueron enviados`;
+  $("done-program").textContent = formProgramLabel(p);
+  $("form").classList.add("sent");
+  window.scrollTo(0, 0);
+}
+async function sendToOfficialForm(values, p, button){
+  const key = `${values.document}|${values.program}`;
+  if (key === lastSentEnrollment) return showEnrollmentDone(values, p);
+  const url = `${GOOGLE_FORM_BASE.replace(/\/viewform.*$/, "/formResponse")}?hl=es`, stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 25000);
+  $("send-failed").classList.add("hidden");
+  try {
+    await fetch(url, {method: "POST", mode: "no-cors", credentials: "omit", signal: stop.signal, body: new URLSearchParams(officialFormFields(values))});
+    lastSentEnrollment = key;
+    setGoogleFormStatus("");
+    showEnrollmentDone(values, p);
+  } catch (_) {
+    const msg = enrollmentWhatsAppMessage(pendingEnrollment).replace("Acabo de diligenciar el formulario oficial de matrícula de FUNDETEC.", "Intenté inscribirme en la página de FUNDETEC, pero no se confirmó el envío. Estos son mis datos:");
+    waLink($("send-failed-link"), `https://wa.me/${S.whatsapp}?text=${encodeURIComponent(msg)}`);
+    setGoogleFormStatus("");
+    $("send-failed").classList.remove("hidden");
+    $("send-failed").scrollIntoView({behavior: "smooth", block: "center"});
+  } finally {
+    clearTimeout(timer);
     button.disabled = false; button.textContent = "Enviar información";
-    setGoogleFormStatus("Google no respondió. Revisa tu conexión a internet e inténtalo nuevamente.", "error");
-  }, 20000);
-  frame.addEventListener("load", () => {
-    if (!post.isConnected) return;
-    clearTimeout(officialSendTimer); post.remove();
-    button.textContent = "Información enviada a Google";
-    setGoogleFormStatus("Revisa la respuesta de Google en el recuadro: tu matrícula queda registrada solo cuando ahí diga que se registró tu respuesta.");
-    box.classList.remove("hidden");
-    $("google-form-actions").classList.remove("hidden");
-    box.scrollIntoView({behavior: "smooth", block: "start"});
-  });
-  post.submit();
+  }
 }
 function changeHybridProgram(id){
   const p = S.programas.find(x => x.id === id);
@@ -2141,9 +2165,11 @@ async function submitHybridForm(e){
     secondPhone: hybridValue("f-second-phone"), graduationCity: hybridValue("f-graduation-city"), email: hybridValue("f-email").toLowerCase(), advisor: hybridValue("f-advisor"), advisorSlug: ADVISOR_SLUG
   };
   if (!values.modality) return toast("Selecciona la modalidad");
+  const problem = enrollmentProblem(values);
+  if (problem) { setGoogleFormStatus(problem[2], "error"); toast(problem[2]); $(problem[0]).focus(); return; }
   const button = form.querySelector("button[type=submit]");
   if (button) { button.disabled = true; button.textContent = "Enviando información…"; }
-  setGoogleFormStatus("Enviando información al formulario institucional…");
+  setGoogleFormStatus("Enviando tus datos…");
   if (STATIC_SITE){
     pendingEnrollment = {...values, program: p};
     saveEnrollmentDraft(values);
@@ -2258,7 +2284,7 @@ function clearEnrollmentAfterConfirmed(){
   if ($("doc-all")){ $("doc-all").value = ""; showSelectedFile($("doc-all"), "doc-all-name"); }
   if ($("wa-sent-button")) $("wa-sent-button").classList.add("hidden");
   if ($("copy-status")) $("copy-status").textContent = "";
-  waMsg = ""; pendingEnrollment = null;
+  waMsg = ""; if (!$("form").classList.contains("sent")) pendingEnrollment = null;
 }
 function onWA(){
   $("modal").classList.add("hidden"); $("thanks").classList.add("hidden"); showDailyCelebration();
