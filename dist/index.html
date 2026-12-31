@@ -238,7 +238,7 @@ input,select,textarea{max-width:100%;min-width:0}
       <p id="done-program" class="mt-2 text-sm font-semibold text-blue-900"></p>
       <div id="done-pending" class="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
         <p class="text-sm font-extrabold text-blue-900">Solo falta un paso</p>
-        <p class="mt-1 text-sm leading-relaxed text-gray-700">Envía tus documentos por WhatsApp para que tu asesor continúe con la matrícula.</p>
+        <p class="mt-1 text-sm leading-relaxed text-gray-700">Envía tus documentos por WhatsApp para que tu asesor continúe con la matrícula. Te quedan <b class="docs-left">60 minutos</b>.</p>
         <button type="button" onclick="confirmGoogleFormSubmitted()" class="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">💬 Enviar documentos por WhatsApp</button>
       </div>
       <div id="done-complete" class="hidden mt-4">
@@ -247,7 +247,7 @@ input,select,textarea{max-width:100%;min-width:0}
       </div>
       <p class="mt-3 text-xs text-gray-500">No necesitas llenar el formulario otra vez.</p>
     </div>
-    <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 mb-3 text-xs text-amber-900"><span>📌 Antes de comenzar:</span> ten a la mano tu documento de identidad, los soportes de matrícula y, si ya presentaste la prueba, la captura de la puntuación final. Podrás adjuntarlos después de diligenciar el formulario.</div>
+    <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 mb-3 text-xs text-amber-900"><span>📌 Antes de comenzar:</span> ten a la mano tu documento de identidad, los soportes de matrícula y tu certificado académico<span id="test-notice" class="hidden"> y, si ya presentaste la prueba de conocimiento, la captura de la puntuación final</span>. Podrás adjuntarlos después de diligenciar el formulario.</div>
     <div id="knowledge-test-box" class="rounded-xl border border-purple-200 bg-purple-50 p-3 mb-3 text-sm hidden">
       <p class="font-semibold" style="color:#581c87">📝 Prueba de conocimiento</p>
       <p class="text-xs mt-1" style="color:#581c87">Haz clic para presentar la prueba antes de enviar tu inscripción. Al finalizar, selecciona <b>“Ver puntuación”</b> o <b>“View score”</b>, toma una captura de pantalla y adjúntala junto con los demás documentos.</p>
@@ -324,10 +324,23 @@ input,select,textarea{max-width:100%;min-width:0}
   </div>
 </div>
 
+<!-- Plazo para enviar los documentos -->
+<div id="docs-window" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-5" style="z-index:60" role="dialog" aria-modal="true" aria-labelledby="docs-window-title">
+  <div class="bg-white rounded-2xl p-6 max-w-sm w-full text-center" style="max-height:90vh;overflow:auto">
+    <div class="text-4xl mb-2" aria-hidden="true">📸</div>
+    <h3 id="docs-window-title" class="text-lg font-extrabold leading-tight text-blue-900">En este momento debes iniciar el escaneo de tus documentos</h3>
+    <p class="mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">⏱️ Tienes <b class="docs-left">60 minutos</b> para enviarlos.</p>
+    <p class="mt-3 text-left text-sm font-extrabold text-blue-900">Recuerda enviar:</p>
+    <ul id="docs-window-list" class="mt-1 space-y-2 text-left text-sm text-gray-700"></ul>
+    <button type="button" onclick="sendDocsNow()" class="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">💬 Enviar documentos por WhatsApp</button>
+    <button type="button" onclick="$('docs-window').classList.add('hidden')" class="mt-3 text-xs text-gray-500 underline">Cerrar y preparar mis documentos</button>
+  </div>
+</div>
+
 <!-- Cuenta regresiva para volver al inicio -->
 <div id="done-countdown" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-5" style="z-index:80" role="alertdialog" aria-modal="true" aria-labelledby="done-countdown-title">
   <div class="bg-white rounded-2xl p-6 max-w-sm w-full text-center">
-    <h3 id="done-countdown-title" class="text-lg font-extrabold text-blue-900">¿Sigues ahí?</h3>
+    <h3 id="done-countdown-title" class="text-lg font-extrabold text-blue-900">¿Necesitas más tiempo para enviar tus documentos?</h3>
     <p class="mt-2 text-sm text-gray-700">Volveremos al inicio en</p>
     <p class="text-5xl font-black text-green-700"><span id="done-seconds">60</span></p>
     <p class="text-xs text-gray-500">segundos</p>
@@ -1446,7 +1459,7 @@ function shareForm(){
   const selected = typeof formSelectedProgram === "function" ? formSelectedProgram() : null;
   const label = selected ? `Formulario de inscripción · ${selected.titulo}` : "Formulario general de inscripción";
   const link = selected ? sharedFormUrl(selected) : sharedFormUrl();
-  const message = `✨ *¡Hola!* 👋\n\n🎓 *Oferta académica Fundetec*\n📋 *Te comparto: ${label}*\n\nDiligencia tus datos y, si lo deseas, adjunta tus documentos y la captura de la puntuación de la prueba de conocimiento.\n\n🔗 *Enlace: ${label}*\n${link}\n\n🎓 ¡Estamos listos para orientarte!`;
+  const message = `✨ *¡Hola!* 👋\n\n🎓 *Oferta académica Fundetec*\n📋 *Te comparto: ${label}*\n\nDiligencia tus datos y, si lo deseas, adjunta tus documentos${isKnowledgeTestProgram(selected) ? " y la captura de la puntuación de la prueba de conocimiento" : ""}.\n\n🔗 *Enlace: ${label}*\n${link}\n\n🎓 ¡Estamos listos para orientarte!`;
   const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
   window.open(url, IN_FRAME ? "_blank" : "_self", "noopener,noreferrer");
 }
@@ -1690,7 +1703,7 @@ function openSharedProgram(){
   try { return routeFromUrl(); } finally { routingFromUrl = false; }
 }
 function openSharedForm(p){
-  if (p.cat === "convenios") return openProg(p.id, "home");
+  if (!canEnroll(p)) return openProg(p.id, "home");
   cur = p; document.title = `Formulario de inscripción · ${p.titulo}`; return openForm();
 }
 function routeFromUrl(){
@@ -1721,8 +1734,8 @@ function routeFromUrl(){
   if (categoryPath){ document.title = `${shareCategoryLabel(categoryPath.id)} · Fundetec`; return openCat(categoryPath.id); }
   if (params.get("form") === "1" || path === "/registro" || path === "/inscripciones") {
     const formProgram = params.get("program");
-    cur = S.programas.find(x => x.id === formProgram) || S.programas.find(x => x.cat !== "en-construccion") || S.programas[0];
-    return openForm();
+    cur = S.programas.find(x => x.id === formProgram) || S.programas.find(canEnroll) || S.programas[0];
+    return openSharedForm(cur);
   }
   const id = params.get("program");
   const p = id && S.programas.find(x => x.id === id);
@@ -1910,12 +1923,14 @@ function openGeneralFormFromMenu(){
   cur = null;
   startForm(true);
 }
-function updateCtaLabel(){ $("detail-cta-button").textContent = cur?.cat === "convenios" ? "HABLAR CON UN ASESOR" : "QUIERO MATRICULARME"; }
+// Categorías sin formulario de inscripción: se atienden por WhatsApp. Para volver a inscribir diplomados, quita "dip" de esta lista.
+const NO_ENROLLMENT_CATS = ["convenios", "dip"];
+const canEnroll = p => !!p && p.cat !== "en-construccion" && !NO_ENROLLMENT_CATS.includes(p.cat);
+function updateCtaLabel(){ $("detail-cta-button").textContent = cur && !canEnroll(cur) ? "HABLAR CON UN ASESOR" : "QUIERO MATRICULARME"; }
 function openForm(){
-  // Los convenios no están en el Google Form de matrículas: se atienden por WhatsApp.
-  if (cur?.cat === "convenios"){
+  if (cur && !canEnroll(cur)){
     trackAnalytics("whatsapp_click", {category_id: cur.cat, program_id: cur.id});
-    const msg = `Hola, quiero información sobre el convenio con ${cur.titulo} y la ruta de homologación.`;
+    const msg = cur.cat === "convenios" ? `Hola, quiero información sobre el convenio con ${cur.titulo} y la ruta de homologación.` : `Hola, quiero información sobre el ${cur.titulo}.`;
     window.open(`https://wa.me/${S.whatsapp}?text=${encodeURIComponent(msg)}`, IN_FRAME ? "_blank" : "_self", "noopener,noreferrer");
     return;
   }
@@ -1925,6 +1940,7 @@ function isKnowledgeTestProgram(p){ return !!p && ["acomp", "pdf", "pdf-ciclos"]
 function renderKnowledgeTest(p){
   const box = $("knowledge-test-box"); if (!box) return;
   box.classList.toggle("hidden", !isKnowledgeTestProgram(p));
+  $("test-notice").classList.toggle("hidden", !isKnowledgeTestProgram(p));
 }
 let GOOGLE_FORM_BASE = "https://docs.google.com/forms/d/e/1FAIpQLSduzwTCUubeL8RoZCp7qVsQPx3SuFpITT_mi-k8Epw51Zcr8w/viewform";
 const GOOGLE_FORM_PROGRAM_ENTRY = "724149052";
@@ -1989,7 +2005,7 @@ function refreshAdvisorOptions(){ if ($("f-advisor")) $("f-advisor").innerHTML =
 function renderNativeEnrollmentForm(p){
   const form = $("local-enrollment-form"); if (!form) return;
   const input = "mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
-  const programs = S.programas.filter(x => x.cat !== "en-construccion" && x.cat !== "convenios");
+  const programs = S.programas.filter(canEnroll);
   const programOptions = `<option value="">Seleccione su programa</option>${programs.map(x => `<option value="${esc(x.id)}" ${p?.id === x.id ? "selected" : ""}>${esc(formProgramLabel(x))}</option>`).join("")}`;
   const defaultModality = p && p.cat !== "tec" ? GOOGLE_FORM_MODALITIES[p.cat] || "" : "";
   const availableModalities = p?.cat === "tec" ? GOOGLE_FORM_TECH_MODALITY_OPTIONS : GOOGLE_FORM_MODALITY_OPTIONS;
@@ -2019,6 +2035,7 @@ function renderNativeEnrollmentForm(p){
     ${PAYMENT_FORM_INFO}
     <label class="flex min-w-0 items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600"><input id="remember-enrollment" type="checkbox" class="mt-0.5 shrink-0 accent-green-600"><span>Recordar mis datos básicos en este dispositivo para facilitar una próxima inscripción. No se guardan documentos ni fecha de nacimiento.</span></label>
     <button type="submit" class="w-full rounded-xl bg-green-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-green-700">Enviar información</button>`;
+  if (doneTimer) stopDoneTimer(); saveSentState(null);
   $("form").classList.remove("sent"); $("send-failed").classList.add("hidden");
   setGoogleFormStatus("");
   updateEnrollmentContext();
@@ -2048,22 +2065,26 @@ function enrollmentProblem(v){
   ];
   return checks.find(([, ok]) => !ok) || null;
 }
-function showEnrollmentDone(values, p){
+function showEnrollmentDone(values, p, savedDeadline = 0){
   const first = values.name.split(/\s+/)[0];
   $("done-title").textContent = `¡Felicidades, ${first.charAt(0) + first.slice(1).toLowerCase()}! Tus datos fueron enviados`;
   $("done-program").textContent = formProgramLabel(p);
   $("done-pending").classList.remove("hidden"); $("done-complete").classList.add("hidden");
   $("form").classList.add("sent");
   window.scrollTo(0, 0);
-  launchConfetti();
-  startDoneTimer(DONE_WAIT_SECONDS);
+  const deadline = savedDeadline || Date.now() + DOCS_MINUTES * 60000;
+  saveSentState({id: p.id, name: first, deadline}); startDoneTimer(deadline);
+  $("docs-window-list").innerHTML = docsListHtml(p);
+  if (!savedDeadline) launchConfetti();
+  docsWindowTimer = setTimeout(openDocsWindow, savedDeadline ? 0 : 3500);
 }
 function showEnrollmentComplete(){
   $("done-title").textContent = "¡Felicidades! Completaste tu inscripción";
   $("done-pending").classList.add("hidden"); $("done-complete").classList.remove("hidden");
   window.scrollTo(0, 0);
   launchConfetti();
-  startDoneTimer(DONE_FINISHED_SECONDS);
+  saveSentState(null);
+  startDoneTimer(Date.now() + DONE_FINISHED_SECONDS * 1000);
 }
 function launchConfetti(){
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
@@ -2077,28 +2098,59 @@ function launchConfetti(){
   document.body.appendChild(box);
   setTimeout(() => box.remove(), 6500);
 }
-// Vuelta al inicio después de la inscripción: solo cuenta el tiempo sin actividad y con la página a la vista.
-// Así, quien está en WhatsApp, en la cámara o buscando archivos encuentra el paso de los documentos al regresar.
-const DONE_WAIT_SECONDS = 600, DONE_FINISHED_SECONDS = 30, DONE_COUNTDOWN_SECONDS = 60;
-let doneTimer = 0, doneWait = 0, doneLeft = 0, doneCountdown = 0;
-function stopDoneTimer(){ clearInterval(doneTimer); doneTimer = 0; $("done-countdown").classList.add("hidden"); }
-function startDoneTimer(seconds){
-  stopDoneTimer(); doneWait = doneLeft = seconds; doneCountdown = 0;
+// Plazo para enviar los documentos después de la inscripción; al cumplirse se avisa y, si nadie responde, se vuelve al inicio.
+// El aviso solo cuenta con la página a la vista: quien está en WhatsApp o en la cámara no pierde el paso de los documentos.
+const DOCS_MINUTES = 60, DONE_FINISHED_SECONDS = 30, DONE_COUNTDOWN_SECONDS = 60, SENT_KEY = "fundetec.enrollment.sent";
+let doneTimer = 0, doneDeadline = 0, doneCountdown = 0, docsWindowTimer = 0;
+// Se guarda solo lo necesario para recuperar este paso si el teléfono recarga la página: ni documento ni contacto.
+const SENT_STATE = (() => { try { const s = JSON.parse(sessionStorage.getItem(SENT_KEY) || "null"); return s && Date.now() - s.deadline < 7200000 ? s : null; } catch (_) { return null; } })();
+function saveSentState(state){ try { state ? sessionStorage.setItem(SENT_KEY, JSON.stringify(state)) : sessionStorage.removeItem(SENT_KEY); } catch (_) {} }
+function docsToSend(p){
+  const id = "Documento de identidad", pay = "Soporte de pago";
+  if (p?.cat === "tec") return [id, /enfermer/i.test(p.titulo) ? "Certificado académico (certificado de bachiller o diploma)" : "Certificado académico (mínimo noveno grado aprobado, diploma o certificado de grado 11)", pay];
+  if (isKnowledgeTestProgram(p)) return [id, `Captura de pantalla de la prueba de conocimiento. <a href="${PRUEBA_URL}" target="_blank" rel="noopener noreferrer" class="text-blue-700 underline font-bold">Abrir prueba</a>`, pay];
+  return [];
+}
+function docsListHtml(p){
+  const docs = docsToSend(p);
+  return docs.length ? docs.map(d => `<li class="flex gap-2"><span>📄</span><span>${d}</span></li>`).join("") : '<li>Tu asesor te indicará por WhatsApp qué documentos necesitas.</li>';
+}
+function updateDocsTimeLeft(){
+  const minutes = Math.max(1, Math.ceil((doneDeadline - Date.now()) / 60000));
+  document.querySelectorAll(".docs-left").forEach(e => { e.textContent = `${minutes} minuto${minutes === 1 ? "" : "s"}`; });
+}
+function openDocsWindow(){ if (doneTimer && !$("form").classList.contains("hidden") && $("modal").classList.contains("hidden")) $("docs-window").classList.remove("hidden"); }
+function sendDocsNow(){ $("docs-window").classList.add("hidden"); confirmGoogleFormSubmitted(); }
+function stopDoneTimer(){ clearInterval(doneTimer); clearTimeout(docsWindowTimer); doneTimer = 0; ["done-countdown", "docs-window"].forEach(i => $(i).classList.add("hidden")); }
+function startDoneTimer(deadline){
+  stopDoneTimer(); doneDeadline = deadline; doneCountdown = 0; updateDocsTimeLeft();
   doneTimer = setInterval(() => {
     if (document.hidden) return;
-    if ($("form").classList.contains("hidden") || !$("form").classList.contains("sent")) return stopDoneTimer();
+    if ($("form").classList.contains("hidden") || !$("form").classList.contains("sent")) { saveSentState(null); return stopDoneTimer(); }
     if (!doneCountdown){
-      if (--doneLeft > 0) return;
+      updateDocsTimeLeft();
+      if (Date.now() < doneDeadline) return;
       doneCountdown = DONE_COUNTDOWN_SECONDS + 1; $("done-countdown").classList.remove("hidden");
     }
     if (--doneCountdown <= 0) return finishEnrollment();
     $("done-seconds").textContent = doneCountdown;
   }, 1000);
 }
-function needMoreTime(){ startDoneTimer(DONE_WAIT_SECONDS); }
-function finishEnrollment(){ stopDoneTimer(); window.location.replace(advisorPath("/")); }
-["pointerdown", "keydown", "change", "scroll"].forEach(type => document.addEventListener(type, () => { if (doneTimer && !doneCountdown) doneLeft = doneWait; }, {capture: true, passive: true}));
-document.addEventListener("visibilitychange", () => { if (doneTimer && !document.hidden) startDoneTimer(doneWait); });
+function needMoreTime(){
+  const p = pendingEnrollment?.program;
+  $("done-pending").classList.remove("hidden"); $("done-complete").classList.add("hidden");
+  const deadline = Date.now() + DOCS_MINUTES * 60000;
+  if (p) saveSentState({id: p.id, name: pendingEnrollment.name.split(/\s+/)[0], deadline});
+  startDoneTimer(deadline);
+}
+function finishEnrollment(){ stopDoneTimer(); saveSentState(null); window.location.replace(advisorPath("/")); }
+document.addEventListener("visibilitychange", () => { if (doneTimer && doneCountdown && !document.hidden) doneCountdown = DONE_COUNTDOWN_SECONDS + 1; });
+function restoreSentEnrollment(){
+  const p = SENT_STATE && S.programas.find(x => x.id === SENT_STATE.id);
+  if (!p || $("form").classList.contains("hidden")) return;
+  cur = p; pendingEnrollment = {name: SENT_STATE.name, program: p, partial: true};
+  showEnrollmentDone(pendingEnrollment, p, SENT_STATE.deadline);
+}
 async function sendToOfficialForm(values, p, button){
   const key = `${values.document}|${values.program}`;
   if (key === lastSentEnrollment) return showEnrollmentDone(values, p);
@@ -2266,6 +2318,7 @@ function renderDocumentChecklist(p){
 }
 function enrollmentWhatsAppMessage(data){
   const label = data?.program ? formProgramLabel(data.program) : "el programa seleccionado en Google Forms";
+  if (data?.partial) return `Hola. Soy ${data.name}. Acabo de diligenciar el formulario oficial de matrícula de FUNDETEC para ${label}. En este mensaje adjunto los documentos para continuar con el proceso.`;
   if (!data) return `Hola. Acabo de diligenciar el formulario oficial de matrícula de FUNDETEC para ${label}.`;
   return `Hola. Acabo de diligenciar el formulario oficial de matrícula de FUNDETEC.
 
@@ -2292,7 +2345,7 @@ function confirmGoogleFormSubmitted(){
   waMsg = enrollmentWhatsAppMessage(pendingEnrollment ? {...pendingEnrollment, program: selected} : null);
   waUrl = `https://wa.me/${S.whatsapp}?text=${encodeURIComponent(waMsg)}`;
   $("m-num").textContent = "+" + S.whatsapp.replace(/^(\d{2})(\d{3})(\d{3})(\d+)$/, "$1 $2 $3 $4");
-  renderDocumentChecklist(selected);
+  if ($("form").classList.contains("sent")) $("m-list").innerHTML = docsListHtml(selected); else renderDocumentChecklist(selected);
   $("copy-status").textContent = "";
   $("wa-sent-button").classList.add("hidden");
   $("modal").classList.remove("hidden");
@@ -2743,13 +2796,14 @@ document.addEventListener("touchend", e => {
   const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
   if (Math.abs(dx) < 90 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 700) return;
   if (e.target.closest && e.target.closest("video,input,textarea,select")) return;
-  if (["modal", "thanks", "wompi-modal", "enroll-notice", "adm", "admp"].some(i => !$(i).classList.contains("hidden"))) return;
+  if (["modal", "docs-window", "done-countdown", "thanks", "wompi-modal", "enroll-notice", "adm", "admp"].some(i => !$(i).classList.contains("hidden"))) return;
   swipeBack();
 }, {passive: true});
 if (STATIC_SITE) $("adm-gear").classList.add("hidden");
 home();
 trackAnalytics("visit", {page: window.location.pathname});
 openSharedProgram();
+restoreSentEnrollment();
 syncFromServer().then(() => advisorOpenPanel());
 setInterval(() => { if (document.visibilityState === "visible") syncFromServer(); }, 60000);
 </script>
