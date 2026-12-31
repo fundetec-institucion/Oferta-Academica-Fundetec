@@ -244,6 +244,12 @@ input,select,textarea{max-width:100%;min-width:0}
       </div>
       <form id="local-enrollment-form" autocomplete="on" class="mt-4 space-y-3 min-w-0" onsubmit="submitHybridForm(event)"></form>
       <p id="google-form-status" class="mt-3 min-h-5 max-w-full break-words whitespace-normal text-xs leading-relaxed text-slate-500" role="status" aria-live="polite"></p>
+      <div id="official-result" class="hidden mt-3 rounded-xl border border-green-200 bg-green-50 p-3" style="scroll-margin-top:1rem">
+        <p class="text-sm font-semibold text-slate-800">Respuesta de Google</p>
+        <p class="text-[11px] leading-relaxed text-gray-600 mt-1 mb-2">Si Google te pide corregir algo, complétalo en este recuadro y envíalo ahí mismo.</p>
+        <div id="official-result-frame"></div>
+        <p class="text-[11px] leading-relaxed text-gray-600 mt-2">¿El recuadro está en blanco o muestra un error? <a id="official-result-link" href="#" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 underline">Abre el formulario oficial con tus datos ya escritos</a>.</p>
+      </div>
       <div id="google-form-actions" class="hidden mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3">
         <p id="google-form-actions-text" class="text-[11px] leading-relaxed break-words text-blue-900">La información fue enviada al formulario institucional. ¿Quieres adjuntar documentos antes de abrir WhatsApp? Puedes continuar sin archivos y agregarlos después.</p>
         <div class="mt-3 flex flex-col gap-2">
@@ -252,7 +258,7 @@ input,select,textarea{max-width:100%;min-width:0}
       </div>
       <div class="mt-3 rounded-xl border border-blue-100 bg-blue-50 p-3 text-[11px] leading-relaxed text-blue-900">
         <p class="font-semibold">Formato de diligenciamiento</p>
-        <p id="form-format-note">Los nombres se convierten a MAYÚSCULA, el correo a minúscula y los números quedan solo con dígitos, sin puntos, espacios, guiones ni otros caracteres.</p>
+        <p>Los nombres se convierten a MAYÚSCULA, el correo a minúscula y los números quedan solo con dígitos, sin puntos, espacios, guiones ni otros caracteres.</p>
       </div>
     </div>
   </div>
@@ -1951,7 +1957,6 @@ function refreshAdvisorOptions(){ if ($("f-advisor")) $("f-advisor").innerHTML =
 function renderNativeEnrollmentForm(p){
   const form = $("local-enrollment-form"); if (!form) return;
   const input = "mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
-  if (STATIC_SITE) return renderOfficialFormLink(p, input);
   const programs = S.programas.filter(x => x.cat !== "en-construccion" && x.cat !== "convenios");
   const programOptions = `<option value="">Seleccione su programa</option>${programs.map(x => `<option value="${esc(x.id)}" ${p?.id === x.id ? "selected" : ""}>${esc(formProgramLabel(x))}</option>`).join("")}`;
   const defaultModality = p && p.cat !== "tec" ? GOOGLE_FORM_MODALITIES[p.cat] || "" : "";
@@ -1982,49 +1987,50 @@ function renderNativeEnrollmentForm(p){
     ${PAYMENT_FORM_INFO}
     <label class="flex min-w-0 items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600"><input id="remember-enrollment" type="checkbox" class="mt-0.5 shrink-0 accent-green-600"><span>Recordar mis datos básicos en este dispositivo para facilitar una próxima inscripción. No se guardan documentos ni fecha de nacimiento.</span></label>
     <button type="submit" class="w-full rounded-xl bg-green-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-green-700">Enviar información</button>`;
+  $("official-result").classList.add("hidden"); $("official-result-frame").replaceChildren();
+  setGoogleFormStatus("");
+  if (STATIC_SITE) $("google-form-actions-text").textContent = "¿Google ya confirmó que registró tu respuesta? Continúa por WhatsApp con tu asesor y adjunta tus documentos.";
   updateEnrollmentContext();
   restoreEnrollmentDraft(p);
 }
-// Sin servidor la matrícula se diligencia directamente en el formulario oficial de Google, integrado en la página.
-const OFFICIAL_FORM_HEIGHT = window.innerWidth < 600 ? 3150 : 2800;
-let officialFormUrl = "", officialFormLoads = 0;
-function updateOfficialFormFrame(){
-  const frame = $("official-form-frame"); if (!frame) return;
-  const p = formSelectedProgram();
-  const url = googleFormUrl(p, true, {program: p ? formProgramLabel(p) : "", modality: hybridValue("f-mod")});
-  if (url === officialFormUrl && frame.src) return;
-  officialFormUrl = url; officialFormLoads = 0;
-  frame.style.height = `${OFFICIAL_FORM_HEIGHT}px`;
-  frame.src = url;
+// Sin servidor, el navegador envía las respuestas directamente al formulario oficial de Google.
+// La página no puede leer lo que Google contesta: por eso su respuesta se muestra en un recuadro y es ella la que confirma la matrícula.
+let officialSendTimer = 0;
+function officialFormFields(values){
+  const fields = [[`entry.${GOOGLE_FORM_PROGRAM_ENTRY}`, values.program.toLocaleUpperCase("es-CO")], [`entry.${GOOGLE_FORM_MODALITY_ENTRY}`, values.modality]];
+  Object.entries(GOOGLE_FORM_ENTRIES).forEach(([key, entry]) => { if (key !== "birthDate") fields.push([`entry.${entry}`, values[key]]); });
+  // Google recibe la fecha en tres partes.
+  const [year, month, day] = values.birthDate.split("-").map(Number);
+  fields.push([`entry.${GOOGLE_FORM_ENTRIES.birthDate}_year`, year], [`entry.${GOOGLE_FORM_ENTRIES.birthDate}_month`, month], [`entry.${GOOGLE_FORM_ENTRIES.birthDate}_day`, day]);
+  fields.push(["fvv", "1"], ["pageHistory", "0"], ["submissionTimestamp", "-1"]);
+  return fields;
 }
-// La primera carga es el formulario; la siguiente, sin cambiar la dirección, es la respuesta de Google al enviarlo.
-function onOfficialFormLoad(){
-  const frame = $("official-form-frame"); if (!frame || !frame.getAttribute("src")) return;
-  if (++officialFormLoads < 2) return;
-  frame.style.height = "420px";
-  $("google-form-actions").classList.remove("hidden");
-  frame.scrollIntoView({behavior: "smooth", block: "center"});
-}
-function renderOfficialFormLink(p, input){
-  const programs = S.programas.filter(x => x.cat !== "en-construccion" && x.cat !== "convenios");
-  $("local-enrollment-form").innerHTML = `
-    ${hybridField("Programa de interés *", `<select id="f-program" required onchange="changeHybridProgram(this.value)" class="${input}"><option value="">Seleccione su programa</option>${programs.map(x => `<option value="${esc(x.id)}" ${p?.id === x.id ? "selected" : ""}>${esc(formProgramLabel(x))}</option>`).join("")}</select>`)}
-    ${hybridField("Modalidad *", `<select id="f-mod" required onchange="updateEnrollmentContext()" class="${input}"></select>`)}
-    <iframe id="official-form-frame" title="Formulario oficial de matrícula de Fundetec" class="block w-full rounded-xl border border-gray-200 bg-white" style="height:${OFFICIAL_FORM_HEIGHT}px">Cargando el formulario…</iframe>
-    <button type="submit" class="w-full rounded-xl border border-green-600 bg-white px-4 py-3 text-sm font-semibold text-green-700">¿No ves el formulario? Ábrelo en otra pestaña</button>
-    ${PAYMENT_FORM_INFO}`;
-  $("official-form-frame").addEventListener("load", onOfficialFormLoad);
-  $("google-form-actions-text").textContent = "¿Ya enviaste el formulario de Google? Continúa por WhatsApp con tu asesor y adjunta tus documentos.";
-  $("form-format-note").textContent = "Escribe los nombres en MAYÚSCULA, el correo en minúscula y los números solo con dígitos, sin puntos, espacios ni guiones.";
-  setGoogleFormStatus("");
-  changeHybridProgram(p?.id || "");
-}
-function openOfficialForm(){
-  const p = formSelectedProgram(); if (!p) return toast("Selecciona el programa de interés");
-  const url = googleFormUrl(p, false, {program: formProgramLabel(p), modality: hybridValue("f-mod")});
-  window.open(url, "_blank", "noopener,noreferrer");
-  setGoogleFormStatus("Abrimos el formulario oficial en otra pestaña. Envíalo y vuelve aquí para continuar.", "success");
-  $("google-form-actions").classList.remove("hidden");
+function sendToOfficialForm(values, p, button){
+  const box = $("official-result"), frame = document.createElement("iframe");
+  frame.name = `respuesta-google-${Date.now()}`; frame.title = "Respuesta del formulario oficial de Google";
+  frame.className = "block w-full rounded-xl border border-gray-200 bg-white"; frame.style.height = "380px";
+  $("official-result-frame").replaceChildren(frame);
+  $("official-result-link").href = googleFormUrl(p, false, {...values, program: formProgramLabel(p)});
+  const post = document.createElement("form");
+  post.method = "POST"; post.target = frame.name; post.style.display = "none";
+  post.action = `${GOOGLE_FORM_BASE.replace(/\/viewform.*$/, "/formResponse")}?embedded=true&hl=es`;
+  officialFormFields(values).forEach(([name, value]) => { const i = document.createElement("input"); i.type = "hidden"; i.name = name; i.value = value; post.appendChild(i); });
+  document.body.appendChild(post);
+  clearTimeout(officialSendTimer);
+  officialSendTimer = setTimeout(() => {
+    button.disabled = false; button.textContent = "Enviar información";
+    setGoogleFormStatus("Google no respondió. Revisa tu conexión a internet e inténtalo nuevamente.", "error");
+  }, 20000);
+  frame.addEventListener("load", () => {
+    if (!post.isConnected) return;
+    clearTimeout(officialSendTimer); post.remove();
+    button.textContent = "Información enviada a Google";
+    setGoogleFormStatus("Revisa la respuesta de Google en el recuadro: tu matrícula queda registrada solo cuando ahí diga que se registró tu respuesta.");
+    box.classList.remove("hidden");
+    $("google-form-actions").classList.remove("hidden");
+    box.scrollIntoView({behavior: "smooth", block: "start"});
+  });
+  post.submit();
 }
 function changeHybridProgram(id){
   const p = S.programas.find(x => x.id === id);
@@ -2043,10 +2049,9 @@ function updateEnrollmentContext(){
   $("f-prog").innerHTML = p
     ? `Programa preseleccionado: <b>${esc(formProgramLabel(p).toUpperCase())}</b><br><span class="text-[11px] text-gray-600">Puedes confirmar o ajustar la modalidad antes de continuar.</span>`
     : `Selecciona tu programa de interés. <span class="block text-[11px] mt-1 text-gray-600">El formulario general inicia sin programa preseleccionado.</span>`;
-  if (STATIC_SITE) $("google-form-context").textContent = "Elige tu programa y tu modalidad primero. Luego completa y envía aquí mismo el formulario oficial.";
+  if (STATIC_SITE) $("google-form-context").textContent = "Completa tus datos y envíalos desde aquí. Llegan al formulario oficial de matrícula de Fundetec.";
   else $("google-form-context").textContent = p ? `El programa ya está seleccionado. La modalidad actual es ${modality || "por seleccionar"}.` : "Completa esta ficha de forma sencilla. Luego abriremos el formulario oficial con tus datos prellenados.";
   renderKnowledgeTest(p);
-  if (STATIC_SITE) updateOfficialFormFrame();
 }
 function openSelectedProgramFromForm(){
   const selected = formSelectedProgram();
@@ -2126,7 +2131,6 @@ async function submitHybridForm(e){
     toast("Completa todos los campos obligatorios");
     return;
   }
-  if (STATIC_SITE) return openOfficialForm();
   const p = formSelectedProgram();
   if (!p) return toast("Selecciona el programa de interés");
   const values = {
@@ -2138,6 +2142,11 @@ async function submitHybridForm(e){
   const button = form.querySelector("button[type=submit]");
   if (button) { button.disabled = true; button.textContent = "Enviando información…"; }
   setGoogleFormStatus("Enviando información al formulario institucional…");
+  if (STATIC_SITE){
+    pendingEnrollment = {...values, program: p};
+    saveEnrollmentDraft(values);
+    return sendToOfficialForm(values, p, button);
+  }
   try {
     await postToGoogleForm(values);
     pendingEnrollment = {...values, program: p};
