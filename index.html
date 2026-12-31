@@ -129,6 +129,9 @@ input,select,textarea{max-width:100%;min-width:0}
 @media (min-width:421px) and (max-width:767px){#l-body{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:420px){span.tile-name{font-size:.68rem}.program-head>div:first-child{position:relative}.program-head>div:first-child>button{position:absolute;top:0;right:0}.program-head>div:first-child p{padding-right:5.6rem}}
 @media (max-width:345px){span.tile-name{font-size:.56rem}div.program-head h2{font-size:1.05rem}}
+.party{position:fixed;inset:0;z-index:75;pointer-events:none;overflow:hidden}
+.party i{position:absolute;top:-24px;opacity:0;animation:partyFall 3s cubic-bezier(.25,.4,.6,1) both}
+@keyframes partyFall{0%{opacity:1;transform:translate3d(0,0,0) rotate(0)}80%{opacity:1}100%{opacity:0;transform:translate3d(var(--drift),105vh,0) rotate(var(--turn))}}
 #form:not(.sent) #enrollment-done,#form.sent>div>:not(#enrollment-done):not(button):not(h2){display:none}
 .convenios-grid{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0}
 .convenio-box{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;min-width:0;text-align:left;border:3px solid #fff;border-radius:1.25rem;background:linear-gradient(145deg,#ffffff 0%,#f0fdf4 68%,#eff6ff 100%);box-shadow:0 7px 0 #94a3b8,0 12px 16px rgba(15,23,42,.2);overflow:hidden;transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s}
@@ -230,13 +233,17 @@ input,select,textarea{max-width:100%;min-width:0}
   </div>
   <div class="p-4 md:max-w-xl md:mx-auto">
     <div id="enrollment-done" class="rounded-2xl border border-green-200 bg-white p-5 text-center shadow-sm" role="status">
-      <div class="text-5xl mb-3" aria-hidden="true">✅</div>
+      <div class="text-5xl mb-3" aria-hidden="true">🎉</div>
       <h3 id="done-title" class="text-xl font-extrabold leading-tight text-green-700">¡Listo! Tus datos fueron enviados</h3>
       <p id="done-program" class="mt-2 text-sm font-semibold text-blue-900"></p>
-      <div class="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
+      <div id="done-pending" class="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
         <p class="text-sm font-extrabold text-blue-900">Solo falta un paso</p>
         <p class="mt-1 text-sm leading-relaxed text-gray-700">Envía tus documentos por WhatsApp para que tu asesor continúe con la matrícula.</p>
         <button type="button" onclick="confirmGoogleFormSubmitted()" class="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">💬 Enviar documentos por WhatsApp</button>
+      </div>
+      <div id="done-complete" class="hidden mt-4">
+        <p class="text-sm leading-relaxed text-gray-700">Mantente atento a tu WhatsApp: tu asesor te contará los siguientes pasos.</p>
+        <button type="button" onclick="finishEnrollment()" class="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">Volver al inicio</button>
       </div>
       <p class="mt-3 text-xs text-gray-500">No necesitas llenar el formulario otra vez.</p>
     </div>
@@ -314,6 +321,18 @@ input,select,textarea{max-width:100%;min-width:0}
     <button type="button" onclick="openPendingQuoteWhatsApp()" class="mt-2 w-full rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-sm font-bold text-blue-800">Descargar PDF y abrir WhatsApp</button>
     <p id="quote-share-status" class="text-[11px] text-gray-500 mt-3 min-h-4"></p>
     <button type="button" onclick="closeQuoteShareModal()" class="mt-2 text-xs text-gray-500 underline">Cerrar</button>
+  </div>
+</div>
+
+<!-- Cuenta regresiva para volver al inicio -->
+<div id="done-countdown" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-5" style="z-index:80" role="alertdialog" aria-modal="true" aria-labelledby="done-countdown-title">
+  <div class="bg-white rounded-2xl p-6 max-w-sm w-full text-center">
+    <h3 id="done-countdown-title" class="text-lg font-extrabold text-blue-900">¿Sigues ahí?</h3>
+    <p class="mt-2 text-sm text-gray-700">Volveremos al inicio en</p>
+    <p class="text-5xl font-black text-green-700"><span id="done-seconds">60</span></p>
+    <p class="text-xs text-gray-500">segundos</p>
+    <button type="button" onclick="needMoreTime()" class="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">Necesito más tiempo</button>
+    <button type="button" onclick="finishEnrollment()" class="mt-2 w-full rounded-xl border border-blue-200 bg-white px-4 py-3 text-sm font-semibold text-blue-800">Ir al inicio</button>
   </div>
 </div>
 
@@ -2031,11 +2050,55 @@ function enrollmentProblem(v){
 }
 function showEnrollmentDone(values, p){
   const first = values.name.split(/\s+/)[0];
-  $("done-title").textContent = `¡Listo, ${first.charAt(0) + first.slice(1).toLowerCase()}! Tus datos fueron enviados`;
+  $("done-title").textContent = `¡Felicidades, ${first.charAt(0) + first.slice(1).toLowerCase()}! Tus datos fueron enviados`;
   $("done-program").textContent = formProgramLabel(p);
+  $("done-pending").classList.remove("hidden"); $("done-complete").classList.add("hidden");
   $("form").classList.add("sent");
   window.scrollTo(0, 0);
+  launchConfetti();
+  startDoneTimer(DONE_WAIT_SECONDS);
 }
+function showEnrollmentComplete(){
+  $("done-title").textContent = "¡Felicidades! Completaste tu inscripción";
+  $("done-pending").classList.add("hidden"); $("done-complete").classList.remove("hidden");
+  window.scrollTo(0, 0);
+  launchConfetti();
+  startDoneTimer(DONE_FINISHED_SECONDS);
+}
+function launchConfetti(){
+  if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const box = document.createElement("div"), colors = ["#16a34a", "#2563eb", "#f59e0b", "#a3e635", "#22d3ee"];
+  box.className = "party"; box.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 90; i++){
+    const piece = document.createElement("i"), r = Math.random;
+    piece.style.cssText = `left:${r() * 100}%;width:${6 + r() * 6}px;height:${8 + r() * 12}px;background:${colors[i % colors.length]};border-radius:${i % 4 ? 2 : 50}${i % 4 ? "px" : "%"};animation-duration:${2.6 + r() * 2.4}s;animation-delay:${r() * 1.2}s;--drift:${(r() * 2 - 1) * 90}px;--turn:${360 + r() * 720}deg`;
+    box.appendChild(piece);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 6500);
+}
+// Vuelta al inicio después de la inscripción: solo cuenta el tiempo sin actividad y con la página a la vista.
+// Así, quien está en WhatsApp, en la cámara o buscando archivos encuentra el paso de los documentos al regresar.
+const DONE_WAIT_SECONDS = 600, DONE_FINISHED_SECONDS = 30, DONE_COUNTDOWN_SECONDS = 60;
+let doneTimer = 0, doneWait = 0, doneLeft = 0, doneCountdown = 0;
+function stopDoneTimer(){ clearInterval(doneTimer); doneTimer = 0; $("done-countdown").classList.add("hidden"); }
+function startDoneTimer(seconds){
+  stopDoneTimer(); doneWait = doneLeft = seconds; doneCountdown = 0;
+  doneTimer = setInterval(() => {
+    if (document.hidden) return;
+    if ($("form").classList.contains("hidden") || !$("form").classList.contains("sent")) return stopDoneTimer();
+    if (!doneCountdown){
+      if (--doneLeft > 0) return;
+      doneCountdown = DONE_COUNTDOWN_SECONDS + 1; $("done-countdown").classList.remove("hidden");
+    }
+    if (--doneCountdown <= 0) return finishEnrollment();
+    $("done-seconds").textContent = doneCountdown;
+  }, 1000);
+}
+function needMoreTime(){ startDoneTimer(DONE_WAIT_SECONDS); }
+function finishEnrollment(){ stopDoneTimer(); window.location.replace(advisorPath("/")); }
+["pointerdown", "keydown", "change", "scroll"].forEach(type => document.addEventListener(type, () => { if (doneTimer && !doneCountdown) doneLeft = doneWait; }, {capture: true, passive: true}));
+document.addEventListener("visibilitychange", () => { if (doneTimer && !document.hidden) startDoneTimer(doneWait); });
 async function sendToOfficialForm(values, p, button){
   const key = `${values.document}|${values.program}`;
   if (key === lastSentEnrollment) return showEnrollmentDone(values, p);
@@ -2287,7 +2350,9 @@ function clearEnrollmentAfterConfirmed(){
   waMsg = ""; if (!$("form").classList.contains("sent")) pendingEnrollment = null;
 }
 function onWA(){
-  $("modal").classList.add("hidden"); $("thanks").classList.add("hidden"); showDailyCelebration();
+  const sent = $("form").classList.contains("sent");
+  $("modal").classList.add("hidden"); $("thanks").classList.add("hidden");
+  if (sent) showEnrollmentComplete(); else showDailyCelebration();
   clearEnrollmentAfterConfirmed();
   clearTimeout(thanksT); thanksT = null;
   return true;
