@@ -243,7 +243,8 @@ input,select,textarea{max-width:100%;min-width:0}
       </div>
       <div id="done-complete" class="hidden mt-4">
         <p class="text-sm leading-relaxed text-gray-700">Mantente atento a tu WhatsApp: tu asesor te contará los siguientes pasos.</p>
-        <button type="button" onclick="finishEnrollment()" class="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">Volver al inicio</button>
+        <p class="mt-3 text-sm text-gray-500">Volverás al inicio en <b id="finish-seconds">10</b> segundos.</p>
+        <button type="button" onclick="finishEnrollment()" class="mt-3 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">Volver al inicio</button>
       </div>
       <p class="mt-3 text-xs text-gray-500">No necesitas llenar el formulario otra vez.</p>
     </div>
@@ -334,6 +335,18 @@ input,select,textarea{max-width:100%;min-width:0}
     <ul id="docs-window-list" class="mt-1 space-y-2 text-left text-sm text-gray-700"></ul>
     <button type="button" onclick="sendDocsNow()" class="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">💬 Enviar documentos por WhatsApp</button>
     <button type="button" onclick="$('docs-window').classList.add('hidden')" class="mt-3 text-xs text-gray-500 underline">Cerrar y preparar mis documentos</button>
+  </div>
+</div>
+
+<!-- Confirmación de documentos enviados -->
+<div id="docs-check" class="hidden fixed inset-0 bg-black/60 flex items-center justify-center p-5" style="z-index:62" role="dialog" aria-modal="true" aria-labelledby="docs-check-title">
+  <div class="bg-white rounded-2xl p-6 max-w-sm w-full" style="max-height:90vh;overflow:auto">
+    <h3 id="docs-check-title" class="text-center text-lg font-extrabold leading-tight text-blue-900">¿Ya enviaste tus documentos por WhatsApp?</h3>
+    <div id="docs-check-list" class="mt-4 space-y-2 text-sm text-gray-700"></div>
+    <p id="docs-check-missing" class="mt-3 text-center text-xs text-gray-600" role="status"></p>
+    <button id="docs-check-done" type="button" onclick="docsCheckDone()" class="mt-3 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white">✅ Ya envié todo</button>
+    <button type="button" onclick="docsCheckMissing()" class="mt-2 w-full rounded-xl border border-blue-200 bg-white px-4 py-3 text-sm font-semibold text-blue-800">Me falta algo, volver a WhatsApp</button>
+    <p class="mt-3 text-center text-xs text-gray-500">⏱️ Te quedan <b class="docs-left">60 minutos</b>.</p>
   </div>
 </div>
 
@@ -2079,13 +2092,39 @@ function showEnrollmentDone(values, p, savedDeadline = 0){
   docsWindowTimer = setTimeout(openDocsWindow, savedDeadline ? 0 : 3500);
 }
 function showEnrollmentComplete(){
+  stopDoneTimer(); saveSentState(null);
   $("done-title").textContent = "¡Felicidades! Completaste tu inscripción";
   $("done-pending").classList.add("hidden"); $("done-complete").classList.remove("hidden");
   window.scrollTo(0, 0);
   launchConfetti();
-  saveSentState(null);
-  startDoneTimer(Date.now() + DONE_FINISHED_SECONDS * 1000);
+  let left = DONE_FINISHED_SECONDS;
+  $("finish-seconds").textContent = left;
+  doneTimer = setInterval(() => {
+    if (document.hidden) return;
+    if ($("form").classList.contains("hidden")) return stopDoneTimer();
+    $("finish-seconds").textContent = --left;
+    if (left <= 0) finishEnrollment();
+  }, 1000);
 }
+// La página no puede saber si los archivos llegaron a WhatsApp: el proceso termina solo cuando el estudiante marca cada documento como enviado.
+function openDocsCheck(){
+  const p = pendingEnrollment?.program; if (!p || !doneTimer || !sentState) return;
+  const docs = docsToSend(p).map(d => d.replace(/<a .*<\/a>/, "").trim());
+  sentState.checks = sentState.checks || [];
+  $("docs-check-list").innerHTML = docs.map((d, i) => `<label class="flex items-start gap-3 rounded-xl border border-gray-200 p-3"><input type="checkbox" value="${i}" ${sentState.checks.includes(i) ? "checked" : ""} onchange="updateDocsCheck()" class="mt-0.5 shrink-0 accent-green-600" style="width:20px;height:20px"><span>${esc(d)}</span></label>`).join("");
+  ["modal", "docs-window"].forEach(i => $(i).classList.add("hidden"));
+  $("docs-check").classList.remove("hidden");
+  updateDocsCheck();
+}
+function updateDocsCheck(){
+  const boxes = [...document.querySelectorAll("#docs-check-list input")], button = $("docs-check-done");
+  sentState.checks = boxes.filter(b => b.checked).map(b => Number(b.value)); saveSentState(sentState);
+  const missing = boxes.length - sentState.checks.length;
+  button.disabled = missing > 0; button.style.opacity = missing ? ".45" : "1";
+  $("docs-check-missing").textContent = missing ? `Marca los documentos que ya enviaste. ${missing === 1 ? "Falta 1" : `Faltan ${missing}`}.` : "Ya puedes terminar tu inscripción.";
+}
+function docsCheckDone(){ if (!$("docs-check-done").disabled) { clearEnrollmentAfterConfirmed(); showEnrollmentComplete(); } }
+function docsCheckMissing(){ $("docs-check").classList.add("hidden"); confirmGoogleFormSubmitted(); }
 function launchConfetti(){
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   const box = document.createElement("div"), colors = ["#16a34a", "#2563eb", "#f59e0b", "#a3e635", "#22d3ee"];
@@ -2100,11 +2139,11 @@ function launchConfetti(){
 }
 // Plazo para enviar los documentos después de la inscripción; al cumplirse se avisa y, si nadie responde, se vuelve al inicio.
 // El aviso solo cuenta con la página a la vista: quien está en WhatsApp o en la cámara no pierde el paso de los documentos.
-const DOCS_MINUTES = 60, DONE_FINISHED_SECONDS = 30, DONE_COUNTDOWN_SECONDS = 60, SENT_KEY = "fundetec.enrollment.sent";
-let doneTimer = 0, doneDeadline = 0, doneCountdown = 0, docsWindowTimer = 0;
+const DOCS_MINUTES = 60, DONE_FINISHED_SECONDS = 10, DONE_COUNTDOWN_SECONDS = 60, SENT_KEY = "fundetec.enrollment.sent";
+let doneTimer = 0, doneDeadline = 0, doneCountdown = 0, docsWindowTimer = 0, sentState = null, waOpened = false;
 // Se guarda solo lo necesario para recuperar este paso si el teléfono recarga la página: ni documento ni contacto.
 const SENT_STATE = (() => { try { const s = JSON.parse(sessionStorage.getItem(SENT_KEY) || "null"); return s && Date.now() - s.deadline < 7200000 ? s : null; } catch (_) { return null; } })();
-function saveSentState(state){ try { state ? sessionStorage.setItem(SENT_KEY, JSON.stringify(state)) : sessionStorage.removeItem(SENT_KEY); } catch (_) {} }
+function saveSentState(state){ sentState = state; if (!state) waOpened = false; try { state ? sessionStorage.setItem(SENT_KEY, JSON.stringify(state)) : sessionStorage.removeItem(SENT_KEY); } catch (_) {} }
 function docsToSend(p){
   const id = "Documento de identidad", pay = "Soporte de pago";
   if (p?.cat === "tec") return [id, /enfermer/i.test(p.titulo) ? "Certificado académico (certificado de bachiller o diploma)" : "Certificado académico (mínimo noveno grado aprobado, diploma o certificado de grado 11)", pay];
@@ -2121,7 +2160,7 @@ function updateDocsTimeLeft(){
 }
 function openDocsWindow(){ if (doneTimer && !$("form").classList.contains("hidden") && $("modal").classList.contains("hidden")) $("docs-window").classList.remove("hidden"); }
 function sendDocsNow(){ $("docs-window").classList.add("hidden"); confirmGoogleFormSubmitted(); }
-function stopDoneTimer(){ clearInterval(doneTimer); clearTimeout(docsWindowTimer); doneTimer = 0; ["done-countdown", "docs-window"].forEach(i => $(i).classList.add("hidden")); }
+function stopDoneTimer(){ clearInterval(doneTimer); clearTimeout(docsWindowTimer); doneTimer = 0; ["done-countdown", "docs-window", "docs-check"].forEach(i => $(i).classList.add("hidden")); }
 function startDoneTimer(deadline){
   stopDoneTimer(); doneDeadline = deadline; doneCountdown = 0; updateDocsTimeLeft();
   doneTimer = setInterval(() => {
@@ -2137,19 +2176,26 @@ function startDoneTimer(deadline){
   }, 1000);
 }
 function needMoreTime(){
-  const p = pendingEnrollment?.program;
-  $("done-pending").classList.remove("hidden"); $("done-complete").classList.add("hidden");
-  const deadline = Date.now() + DOCS_MINUTES * 60000;
-  if (p) saveSentState({id: p.id, name: pendingEnrollment.name.split(/\s+/)[0], deadline});
+  const deadline = Date.now() + DOCS_MINUTES * 60000, checking = !$("docs-check").classList.contains("hidden");
+  if (sentState) saveSentState({...sentState, deadline});
   startDoneTimer(deadline);
+  if (checking) openDocsCheck();
 }
 function finishEnrollment(){ stopDoneTimer(); saveSentState(null); window.location.replace(advisorPath("/")); }
-document.addEventListener("visibilitychange", () => { if (doneTimer && doneCountdown && !document.hidden) doneCountdown = DONE_COUNTDOWN_SECONDS + 1; });
+function backFromWhatsApp(){
+  if (document.hidden || !doneTimer) return;
+  if (doneCountdown) doneCountdown = DONE_COUNTDOWN_SECONDS + 1;
+  if (waOpened) { waOpened = false; openDocsCheck(); }
+}
+document.addEventListener("visibilitychange", backFromWhatsApp);
+window.addEventListener("pageshow", e => { if (e.persisted) backFromWhatsApp(); });
 function restoreSentEnrollment(){
   const p = SENT_STATE && S.programas.find(x => x.id === SENT_STATE.id);
   if (!p || $("form").classList.contains("hidden")) return;
   cur = p; pendingEnrollment = {name: SENT_STATE.name, program: p, partial: true};
   showEnrollmentDone(pendingEnrollment, p, SENT_STATE.deadline);
+  saveSentState(SENT_STATE);
+  if (SENT_STATE.wa) { clearTimeout(docsWindowTimer); openDocsCheck(); }
 }
 async function sendToOfficialForm(values, p, button){
   const key = `${values.document}|${values.program}`;
@@ -2382,6 +2428,7 @@ async function openWhatsAppWithFiles(e){
   waLink($("wa-link"), waUrl);
   $("wa-sent-button").classList.remove("hidden");
   $("wa-link").textContent = "💬 Abrir WhatsApp normal o Business";
+  if (sentState) { waOpened = true; saveSentState({...sentState, wa: true}); }
   window.open(waUrl, IN_FRAME ? "_blank" : "_self", "noopener,noreferrer");
   return false;
 }
@@ -2403,9 +2450,8 @@ function clearEnrollmentAfterConfirmed(){
   waMsg = ""; if (!$("form").classList.contains("sent")) pendingEnrollment = null;
 }
 function onWA(){
-  const sent = $("form").classList.contains("sent");
-  $("modal").classList.add("hidden"); $("thanks").classList.add("hidden");
-  if (sent) showEnrollmentComplete(); else showDailyCelebration();
+  if ($("form").classList.contains("sent")) { openDocsCheck(); return true; }
+  $("modal").classList.add("hidden"); $("thanks").classList.add("hidden"); showDailyCelebration();
   clearEnrollmentAfterConfirmed();
   clearTimeout(thanksT); thanksT = null;
   return true;
@@ -2796,7 +2842,7 @@ document.addEventListener("touchend", e => {
   const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
   if (Math.abs(dx) < 90 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - st > 700) return;
   if (e.target.closest && e.target.closest("video,input,textarea,select")) return;
-  if (["modal", "docs-window", "done-countdown", "thanks", "wompi-modal", "enroll-notice", "adm", "admp"].some(i => !$(i).classList.contains("hidden"))) return;
+  if (["modal", "docs-window", "docs-check", "done-countdown", "thanks", "wompi-modal", "enroll-notice", "adm", "admp"].some(i => !$(i).classList.contains("hidden"))) return;
   swipeBack();
 }, {passive: true});
 if (STATIC_SITE) $("adm-gear").classList.add("hidden");
