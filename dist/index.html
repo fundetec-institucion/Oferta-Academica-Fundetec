@@ -264,7 +264,7 @@ input,select,textarea{max-width:100%;min-width:0}
           <p id="google-form-context" class="text-[11px] text-gray-600 mt-1">Completa esta ficha de forma sencilla. Luego abriremos el formulario oficial con tus datos prellenados.</p>
         </div>
       </div>
-      <form id="local-enrollment-form" autocomplete="on" class="mt-4 space-y-3 min-w-0" onsubmit="submitHybridForm(event)"></form>
+      <form id="local-enrollment-form" autocomplete="off" class="mt-4 space-y-3 min-w-0" onsubmit="submitHybridForm(event)"></form>
       <p id="google-form-status" class="mt-3 min-h-5 max-w-full break-words whitespace-normal text-xs leading-relaxed text-slate-500" role="status" aria-live="polite"></p>
       <div id="send-failed" class="hidden mt-3 rounded-xl border border-red-200 bg-red-50 p-3" role="alert">
         <p class="text-sm font-semibold text-red-800">No pudimos confirmar el envío</p>
@@ -1988,29 +1988,8 @@ function renderFormNavigation(){
   box.innerHTML = `<a href="${esc(advisorPath("/"))}" class="inline-flex items-center rounded-lg border border-blue-200 bg-white px-3 py-2 text-[11px] font-extrabold text-blue-800 shadow-sm">← Ver oferta académica</a>${selected ? `<a href="${esc(sharedProgramUrl(selected))}" class="inline-flex items-center rounded-lg bg-blue-700 px-3 py-2 text-[11px] font-extrabold text-white shadow-sm">📚 Ver este programa</a>` : ""}`;
 }
 function hybridField(label, html){ return `<label class="block min-w-0 text-xs font-medium text-slate-700">${label}${html}</label>`; }
-const ENROLLMENT_DRAFT_KEY = "fundetec.enrollment.basic.v1";
-function restoreEnrollmentDraft(contextProgram){
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(ENROLLMENT_DRAFT_KEY) || "null"); } catch (_) { saved = null; }
-  if (!saved || typeof saved !== "object") return;
-  const fields = ["f-doc-type", "f-name", "f-phone", "f-residence", "f-second-phone", "f-graduation-city", "f-payment-date", "f-email", "f-advisor"];
-  fields.forEach(id => { const el = $(id); if (!el || saved[id] == null) return; if (el.tagName === "SELECT" && ![...el.options].some(o => o.value === saved[id])) return; el.value = saved[id]; });
-  if (!contextProgram && $("f-program") && saved["f-program"]) $("f-program").value = saved["f-program"];
-  if (!contextProgram && $("f-mod") && saved["f-mod"]) $("f-mod").value = saved["f-mod"];
-  if ($("remember-enrollment")) $("remember-enrollment").checked = true;
-  updateEnrollmentContext();
-}
-function saveEnrollmentDraft(values){
-  const remember = $("remember-enrollment")?.checked;
-  if (!remember) { try { localStorage.removeItem(ENROLLMENT_DRAFT_KEY); } catch (_) {} return; }
-  const saved = {
-    "f-program": $("f-program")?.value || "", "f-mod": $("f-mod")?.value || "",
-    "f-doc-type": values.docType, "f-name": values.name, "f-phone": values.phone,
-    "f-residence": values.residence, "f-second-phone": values.secondPhone,
-    "f-graduation-city": values.graduationCity, "f-payment-date": values.paymentDate, "f-email": values.email, "f-advisor": values.advisor
-  };
-  try { localStorage.setItem(ENROLLMENT_DRAFT_KEY, JSON.stringify(saved)); } catch (_) {}
-}
+// Los datos personales del formulario no se guardan nunca en el dispositivo. Esta línea borra los que guardó la antigua casilla "Recordar mis datos".
+try { localStorage.removeItem("fundetec.enrollment.basic.v1"); } catch (_) {}
 function advisorOptionsHtml(){
   return `<option value="">Seleccione el asesor</option>${(ADVISOR_PROFILE?.display_name ? [ADVISOR_PROFILE.display_name] : GOOGLE_FORM_ADVISORS).map(x => `<option value="${esc(x)}" selected>${esc(x)}</option>`).join("")}`;
 }
@@ -2035,24 +2014,22 @@ function renderNativeEnrollmentForm(p){
       ${hybridField("Número de documento *", `<input id="f-document" name="document-number" required inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\\D/g,'')" class="${input}" placeholder="Solo números">`)}
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      ${hybridField("Fecha de nacimiento *", `<input id="f-birth-date" name="birth-date" required type="date" autocomplete="bday" class="${input}">`)}
-      ${hybridField("Nombres y apellidos *", `<input id="f-name" name="full-name" required minlength="3" autocomplete="name" oninput="this.value=this.value.toUpperCase()" class="${input} uppercase" placeholder="NOMBRE COMPLETO">`)}
+      ${hybridField("Fecha de nacimiento *", `<input id="f-birth-date" name="birth-date" required type="date" autocomplete="off" class="${input}">`)}
+      ${hybridField("Nombres y apellidos *", `<input id="f-name" name="full-name" required minlength="3" autocomplete="off" oninput="this.value=this.value.toUpperCase()" class="${input} uppercase" placeholder="NOMBRE COMPLETO">`)}
     </div>
-    ${hybridField("Celular / WhatsApp *", `<input id="f-phone" name="phone" required inputmode="numeric" autocomplete="tel" oninput="this.value=this.value.replace(/\\D/g,'')" class="${input}" placeholder="Solo números">`)}
-    ${hybridField("Ciudad de residencia *", `<input id="f-residence" name="residence" required autocomplete="address-level2" oninput="this.value=this.value.toUpperCase()" class="${input} uppercase" placeholder="CIUDAD">`)}
+    ${hybridField("Celular / WhatsApp *", `<input id="f-phone" name="phone" required inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\\D/g,'')" class="${input}" placeholder="Solo números">`)}
+    ${hybridField("Ciudad de residencia *", `<input id="f-residence" name="residence" required autocomplete="off" oninput="this.value=this.value.toUpperCase()" class="${input} uppercase" placeholder="CIUDAD">`)}
     ${hybridField("Segundo número de contacto *", `<input id="f-second-phone" name="second-phone" required inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\\D/g,'')" class="${input}" placeholder="Solo números">`)}
     ${hybridField("Ciudad de grado *", `<select id="f-graduation-city" name="graduation-city" required autocomplete="off" class="${input}">${cityOptions}</select>`)}
     ${hybridField("Fecha de pago *", `<select id="f-payment-date" name="payment-date" required autocomplete="off" class="${input}">${paymentOptions}</select>`)}
-    ${hybridField("Correo electrónico *", `<input id="f-email" name="email" required type="email" autocomplete="email" oninput="this.value=this.value.toLowerCase().trim()" class="${input} lowercase" placeholder="correo@ejemplo.com">`)}
+    ${hybridField("Correo electrónico *", `<input id="f-email" name="email" required type="email" autocomplete="off" oninput="this.value=this.value.toLowerCase().trim()" class="${input} lowercase" placeholder="correo@ejemplo.com">`)}
     ${hybridField("Asesor comercial *", `<select id="f-advisor" name="advisor" required autocomplete="off" class="${input}">${advisorOptions}</select>`)}
     ${PAYMENT_FORM_INFO}
-    <label class="flex min-w-0 items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600"><input id="remember-enrollment" type="checkbox" class="mt-0.5 shrink-0 accent-green-600"><span>Recordar mis datos básicos en este dispositivo para facilitar una próxima inscripción. No se guardan documentos ni fecha de nacimiento.</span></label>
     <button type="submit" class="w-full rounded-xl bg-green-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-green-700">Enviar información</button>`;
   if (doneTimer) stopDoneTimer(); saveSentState(null);
   $("form").classList.remove("sent"); $("send-failed").classList.add("hidden");
   setGoogleFormStatus("");
   updateEnrollmentContext();
-  restoreEnrollmentDraft(p);
 }
 // Sin servidor, el navegador envía las respuestas directamente al formulario oficial de Google.
 // El navegador solo permite saber si Google respondió, no qué respondió: por eso todo se valida antes de enviar.
@@ -2079,14 +2056,15 @@ function enrollmentProblem(v){
   return checks.find(([, ok]) => !ok) || null;
 }
 function showEnrollmentDone(values, p, savedDeadline = 0){
-  const first = values.name.split(/\s+/)[0];
-  $("done-title").textContent = `¡Felicidades, ${first.charAt(0) + first.slice(1).toLowerCase()}! Tus datos fueron enviados`;
+  const first = (values.name || "").split(/\s+/)[0];
+  $("done-title").textContent = `¡Felicidades${first ? `, ${first.charAt(0) + first.slice(1).toLowerCase()}` : ""}! Tus datos fueron enviados`;
   $("done-program").textContent = formProgramLabel(p);
   $("done-pending").classList.remove("hidden"); $("done-complete").classList.add("hidden");
   $("form").classList.add("sent");
+  setAppRoute(`/inscripcion/${shareProgramSlug(p)}`, `Formulario de inscripción · ${p.titulo}`);
   window.scrollTo(0, 0);
   const deadline = savedDeadline || Date.now() + DOCS_MINUTES * 60000;
-  saveSentState({id: p.id, name: first, deadline}); startDoneTimer(deadline);
+  saveSentState({id: p.id, deadline}); startDoneTimer(deadline);
   $("docs-window-list").innerHTML = docsListHtml(p);
   if (!savedDeadline) launchConfetti();
   docsWindowTimer = setTimeout(openDocsWindow, savedDeadline ? 0 : 3500);
@@ -2191,10 +2169,11 @@ document.addEventListener("visibilitychange", backFromWhatsApp);
 window.addEventListener("pageshow", e => { if (e.persisted) backFromWhatsApp(); });
 function restoreSentEnrollment(){
   const p = SENT_STATE && S.programas.find(x => x.id === SENT_STATE.id);
-  if (!p || $("form").classList.contains("hidden")) return;
-  cur = p; pendingEnrollment = {name: SENT_STATE.name, program: p, partial: true};
+  // Solo se recupera en el enlace del mismo programa: otro enlace abre su formulario en blanco.
+  if (!p || cur?.id !== p.id || $("form").classList.contains("hidden")) return;
+  cur = p; pendingEnrollment = {program: p, partial: true};
   showEnrollmentDone(pendingEnrollment, p, SENT_STATE.deadline);
-  saveSentState(SENT_STATE);
+  saveSentState({id: p.id, deadline: SENT_STATE.deadline, wa: SENT_STATE.wa, checks: SENT_STATE.checks});
   if (SENT_STATE.wa) { clearTimeout(docsWindowTimer); openDocsCheck(); }
 }
 async function sendToOfficialForm(values, p, button){
@@ -2357,13 +2336,11 @@ async function submitHybridForm(e){
   setGoogleFormStatus("Enviando tus datos…");
   if (STATIC_SITE){
     pendingEnrollment = {...values, program: p};
-    saveEnrollmentDraft(values);
     return sendToOfficialForm(values, p, button);
   }
   try {
     await postToGoogleForm(values);
     pendingEnrollment = {...values, program: p};
-    saveEnrollmentDraft(values);
     if (button) button.textContent = "Información enviada";
     setGoogleFormStatus("Información enviada correctamente. Ya puedes continuar con los documentos.", "success");
     $("google-form-actions").classList.remove("hidden");
@@ -2388,7 +2365,7 @@ function renderDocumentChecklist(p){
 }
 function enrollmentWhatsAppMessage(data){
   const label = data?.program ? formProgramLabel(data.program) : "el programa seleccionado en Google Forms";
-  if (data?.partial) return `Hola. Soy ${data.name}. Acabo de diligenciar el formulario oficial de matrícula de FUNDETEC para ${label}. En este mensaje adjunto los documentos para continuar con el proceso.`;
+  if (data?.partial) return `Hola. Acabo de diligenciar el formulario oficial de matrícula de FUNDETEC para ${label}. En este mensaje adjunto los documentos para continuar con el proceso.`;
   if (!data) return `Hola. Acabo de diligenciar el formulario oficial de matrícula de FUNDETEC para ${label}.`;
   return `Hola. Acabo de diligenciar el formulario oficial de matrícula de FUNDETEC.
 
